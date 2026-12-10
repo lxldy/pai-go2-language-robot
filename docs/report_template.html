@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>PAI応用2最終課題_Sabercon</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+  body { font-family: "Yu Gothic", "Meiryo", "Noto Sans CJK JP", sans-serif; font-size: 10.2pt; line-height: 1.62; color: #1a202c; }
+  h1 { font-size: 17pt; margin: 0 0 4px; line-height: 1.35; }
+  .sub { color: #4a5568; font-size: 10pt; margin-bottom: 10px; }
+  h2 { font-size: 12.5pt; border-left: 5px solid #2b6cb0; padding-left: 8px; margin: 16px 0 6px; page-break-after: avoid; }
+  h3 { font-size: 10.8pt; margin: 10px 0 4px; color: #2c5282; page-break-after: avoid; }
+  p { margin: 4px 0 6px; }
+  table { border-collapse: collapse; width: 100%; margin: 6px 0 8px; font-size: 9.2pt; page-break-inside: avoid; }
+  th, td { border: 1px solid #cbd5e0; padding: 3px 6px; text-align: left; vertical-align: top; }
+  th { background: #edf2f7; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .box { background: #f7fafc; border: 1px solid #cbd5e0; border-radius: 6px; padding: 8px 12px; margin: 8px 0; }
+  .links td:first-child { width: 22%; font-weight: bold; }
+  figure { margin: 8px 0; text-align: center; page-break-inside: avoid; }
+  figure img { max-width: 100%; }
+  figcaption { font-size: 8.8pt; color: #4a5568; }
+  code, pre { font-family: Consolas, "MS Gothic", monospace; font-size: 8.6pt; }
+  pre { background: #f7fafc; border: 1px solid #e2e8f0; padding: 6px 8px; white-space: pre-wrap; page-break-inside: avoid; }
+  .arch { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; margin: 8px 0; }
+  .arch div.n { border: 1.5px solid #2b6cb0; border-radius: 6px; padding: 5px 8px; font-size: 8.8pt; background: #ebf8ff; text-align: center; }
+  .arch div.a { color: #2b6cb0; font-weight: bold; }
+  .pb { page-break-before: always; }
+  ul { margin: 2px 0 6px 18px; padding: 0; }
+  li { margin: 1px 0; }
+</style>
+</head>
+<body>
+
+<h1>言葉で指示できる四足ロボット<br>Gemini Robotics-ER × 強化学習歩行ポリシーによる言語指示ナビゲーションと箱の押し運搬</h1>
+<div class="sub">Physical AI 応用編2 最終課題 ／ omnicampus アカウント名: Sabercon ／ シミュレータ: Genesis 1.5.0 ／ ロボット: Unitree Go2</div>
+
+<table class="links">
+  <tr><td>動画 (YouTube, 2倍速)</td><td>{{YOUTUBE_URL}}</td></tr>
+  <tr><td>コード (GitHub)</td><td>{{GITHUB_URL}}</td></tr>
+</table>
+
+<h2>1. 概要</h2>
+<p>日本語の自由な指示文（例:「赤い箱を緑のゴールまで押して運んで」）だけで四足ロボットを動かすシステムを Genesis 上に実装した。上位層は <b>Gemini Robotics-ER</b>（身体性推論向け VLM）で、俯瞰カメラ画像から物体を指し示して地図を作り、指示文をスキル列（JSON）へ分解する。下位層は <b>PPO で学習した全方向歩行ポリシー</b>で、上位層が出す速度指令 (v<sub>x</sub>, v<sub>y</sub>, ω<sub>z</sub>) を 50 Hz で 12 関節の目標角に変換する。両者の間にスキル実行器（閉ループの幾何制御）を置いた。これにより、言語理解・視覚認識・学習ベースの運動制御・物体との接触を伴うロコマニピュレーション（箱押し）を一つのパイプラインとして動かした。</p>
+
+<div class="arch">
+  <div class="n">俯瞰 RGB 画像</div><div class="a">→</div>
+  <div class="n">Gemini Robotics-ER<br>物体ポインティング</div><div class="a">→</div>
+  <div class="n">物体地図 (x, y)</div><div class="a">＋</div>
+  <div class="n">日本語の指示文</div><div class="a">→</div>
+  <div class="n">Gemini Robotics-ER<br>スキル計画 (JSON)</div><div class="a">→</div>
+  <div class="n">検証器<br>＋自己修正</div><div class="a">→</div>
+  <div class="n">スキル実行器<br>go_to / circle / push_box …</div><div class="a">→</div>
+  <div class="n">PPO 歩行ポリシー<br>(v<sub>x</sub>, v<sub>y</sub>, ω<sub>z</sub>) → 12 関節</div><div class="a">→</div>
+  <div class="n">Genesis<br>物理シミュレーション</div>
+</div>
+
+<h2>2. 目的と課題設定</h2>
+<p>講座サンプルのうち「ChatGPT API による自然言語ロボット操作」（上級）と「[Genesis] 4 脚ロボットの強化学習」（中〜上級）をベースラインにした。前者は LLM が直接関節や移動を指示し、後者は固定速度で前進する歩行を学習する。本課題ではこの二つを <b>「言語 → 計画 → 学習済み運動スキル」という階層構造</b>で結合し、次の三点を目標にした。</p>
+<ul>
+  <li><b>動作の高度性:</b> 前後・横・旋回を任意に組み合わせて追従でき、押されても転ばない動的な全身歩行を強化学習で獲得する。</li>
+  <li><b>接触を伴うタスク:</b> 歩行ポリシーを使って箱を押し、指定のゴールまで運ぶ（優秀生選出用の例「物体を押す・引く」に相当）。</li>
+  <li><b>実用性:</b> 座標を人が与えなくても、カメラ画像と自然文だけでタスクを指定できる。物流ロボットや施設巡回のように、現場の人が口頭で指示する使い方を想定した。</li>
+</ul>
+
+<h2>3. 強化学習による全方向・耐外乱歩行ポリシー</h2>
+<h3>3.1 定式化</h3>
+<table>
+  <tr><th style="width:18%">項目</th><th>内容</th></tr>
+  <tr><td>観測 (actor, 48次元)</td><td>胴体並進速度・角速度・重力方向（胴体座標）、速度指令 3、関節角偏差 12、関節速度 12、前回行動 12。速度指令と前回行動以外にはガウスノイズを付加。</td></tr>
+  <tr><td>特権観測 (critic, +8次元)</td><td>地面摩擦係数、追加ペイロード、モータ強度、足 4 本の接地フラグ、直近の外乱フラグ。critic だけが参照する<b>非対称 Actor-Critic</b>で、価値推定を安定させつつ、actor は実機で得られる情報だけで動く。</td></tr>
+  <tr><td>行動</td><td>12 関節の目標角オフセット（×0.25 rad）→ PD 制御 (K<sub>p</sub>=20, K<sub>d</sub>=0.5)、1 ステップの行動遅延を模擬、制御周期 50 Hz。</td></tr>
+  <tr><td>指令の分布</td><td>v<sub>x</sub>∈[−0.6, 1.0] m/s、v<sub>y</sub>∈[−0.5, 0.5] m/s、ω<sub>z</sub>∈[−1.2, 1.2] rad/s。10% は停止指令。5 秒ごとに再サンプル。</td></tr>
+  <tr><td>外乱とランダム化</td><td>平均 4 秒ごとに胴体へ最大 1.0 m/s の速度インパルスと最大 0.6 rad/s のヨー回転、50% の確率で 0〜30 N の持続外力（1〜3 秒）。摩擦 0.4〜1.25、ペイロード −1〜+3 kg、モータ強度 ±15%。<b>カリキュラム:</b> 歩容が出現する iteration 50 以降に外乱を有効化。</td></tr>
+  <tr><td>終了条件</td><td>roll / pitch &gt; 45°、胴体高さ &lt; 0.12 m（公式例の 10° から緩め、外乱からの<b>立て直し</b>を学習させる）。</td></tr>
+  <tr><td>学習</td><td>rsl_rl PPO、4096 並列環境、{{ITERS}} iteration（約 {{SAMPLES}} サンプル）、学習時間 {{TRAIN_TIME}}（RTX 4070 Ti）。</td></tr>
+</table>
+
+<h3>3.2 報酬設計</h3>
+<table>
+  <tr><th>項</th><th>式（概要）</th><th class="num">重み</th><th>意図</th></tr>
+  <tr><td>並進速度追従</td><td>exp(−‖v<sub>xy</sub><sup>cmd</sup>−v<sub>xy</sub>‖²/0.25)</td><td class="num">1.5</td><td>指令どおりに歩く</td></tr>
+  <tr><td>旋回追従</td><td>exp(−(ω<sub>z</sub><sup>cmd</sup>−ω<sub>z</sub>)²/0.25)</td><td class="num">0.8</td><td>指令どおりに曲がる</td></tr>
+  <tr><td>足の滞空時間</td><td>Σ(t<sub>air</sub>−0.25)·[着地瞬間]</td><td class="num">0.8</td><td>引きずらず足を上げるトロット歩容</td></tr>
+  <tr><td>胴体高さ / 姿勢</td><td>(h−0.30)², ‖g<sub>xy</sub>‖²</td><td class="num">−30, −2</td><td>胴体を水平・一定の高さに保つ</td></tr>
+  <tr><td>z 速度 / roll-pitch 角速度</td><td>v<sub>z</sub>², ‖ω<sub>xy</sub>‖²</td><td class="num">−2, −0.05</td><td>跳ねや揺れの抑制</td></tr>
+  <tr><td>足の滑り</td><td>Σ‖v<sub>foot,xy</sub>‖·[接地]</td><td class="num">−0.05</td><td>押し作業でも踏ん張れる接地</td></tr>
+  <tr><td>不要な接触</td><td>胴体・大腿リンクの接触数</td><td class="num">−1.0</td><td>膝つき・胴体接地の禁止</td></tr>
+  <tr><td>行動の変化率 / 既定姿勢</td><td>‖a<sub>t</sub>−a<sub>t−1</sub>‖², Σ|q−q<sub>0</sub>|</td><td class="num">−0.01, −0.05</td><td>滑らかさ</td></tr>
+  <tr><td>静止時の姿勢</td><td>停止指令時の Σ|q−q<sub>0</sub>|</td><td class="num">−0.3</td><td>止まれと言われたら止まる</td></tr>
+  <tr><td>転倒</td><td>終了フラグ</td><td class="num">−20</td><td>転倒の強い回避</td></tr>
+</table>
+
+<h3>3.3 学習結果と定量評価</h3>
+<figure><img src="fig/learning_curves.png"><figcaption>図1 学習曲線（破線: 外乱カリキュラム開始）</figcaption></figure>
+{{TRACKING_TABLE}}
+{{PUSH_TABLE}}
+
+<h2>4. Gemini Robotics-ER による認識と計画</h2>
+<h3>4.1 俯瞰画像からの物体ポインティング</h3>
+<p>アリーナ上空 9 m の真下向きカメラ（720×720、FOV 50°）の画像を Gemini Robotics-ER に渡し、「床上の物体とロボットを指し示せ」と指示する。応答は ER モデルの標準形式である 0–1000 正規化の [y, x] 点列とラベルで、カメラの内部・外部パラメータから床平面 (z=0) へ逆投影して世界座標に変換する。プランナーには<b>シミュレータの正解座標を一切渡していない</b>。物体名のヒントは渡すが座標は渡さない。</p>
+{{PERCEPTION_BLOCK}}
+
+<h3>4.2 スキル計画・検証・自己修正</h3>
+<p>プランナーには、8 種のスキル（go_to, go_to_xy, walk, turn, face, circle, push_box, wait）の仕様と引数範囲、検出物体の一覧、ロボットの現在姿勢、指示文を与え、<code>{"reasoning_ja", "plan":[{"skill","args"}]}</code> 形式の JSON を出力させる。出力は検証器に通し、次の場合は理由を添えて再生成させる（最大 2 回、<b>自己修正ループ</b>）: 未知のスキル、存在しない物体名、押せない物体を push_box に指定、範囲外の数値（クランプ）。LLM の出力をそのままロボットに流さず、型と範囲で守るための設計である。全リクエストとレスポンスは <code>plans/</code> に保存し、<code>--offline</code> で API キーなしに同じ実行を再生できる。</p>
+{{PLAN_EXAMPLE}}
+
+<h2>5. スキル実行器（言語と強化学習ポリシーの橋渡し）</h2>
+<ul>
+  <li><b>go_to / go_to_xy:</b> 目標方位との誤差 e<sub>ψ</sub> に対して ω<sub>z</sub>=2e<sub>ψ</sub>、v<sub>x</sub>=min(v<sub>max</sub>, 1.2d)·cos²e<sub>ψ</sub>。目標の手前では横速度 v<sub>y</sub> で微修正し、最後に物体の方を向いて停止する。</li>
+  <li><b>circle:</b> 接線方向の速度に半径誤差の補正を加えたベクトル場で追従する。ω<sub>z</sub> は v/r のフィードフォワードと方位誤差の和。回転角を累積して周回数を判定する。</li>
+  <li><b>walk / turn / face:</b> 開始時の姿勢を基準にした位置・方位の P 制御。全方向ポリシーなので横歩き・後退も同じ枠組みで扱える。360° 以上の旋回はヨー角を累積して判定する。</li>
+  <li><b>push_box（接触タスク）:</b> 状態機械で、(1) 箱の「ゴールと反対側」の接近点へ回り込む（ロボットが箱の前にいる場合は側方の経由点で迂回）、(2) 押す方向へ整列、(3) 箱を胴体前方の中心に保つ横速度補正と、箱→ゴール方向へのヘディング補正を行いながら 0.22〜0.35 m/s で押す、(4) 箱がずれて接触を失ったら (1) に戻る。箱の位置は認識結果で初期化したトラッカー（シミュレータの剛体状態）で追跡する。</li>
+</ul>
+<p>歩行ポリシーは<b>箱押しを一度も学習していない</b>。学習時の持続外力（〜30 N）と外乱への頑健性によって、箱（1.5 kg、摩擦 0.5、必要な押し力は約 7 N）からの反力に耐えられることを期待した設計で、実際にそのまま押し運搬ができた（第 6 章）。</p>
+
+<h2>6. デモ結果</h2>
+<figure><img src="fig/trajectories.png"><figcaption>図3 各シナリオの胴体軌跡（色: 時刻、▲: 開始位置、赤四角: 箱の初期位置、緑円: ゴール、青・黄: 柱）</figcaption></figure>
+{{DEMO_TABLE}}
+
+<h2>7. 工夫した点</h2>
+<ul>
+  <li><b>階層化:</b> 言語・認識は大規模モデル、動的な全身制御は小さな RL ポリシー、その間を解析的なスキル実行器でつないだ。LLM の推論遅延（数秒）が 50 Hz の制御ループを止めない。</li>
+  <li><b>公式例からの拡張:</b> 固定 0.5 m/s 前進から、全方向・停止指令・外乱・ドメインランダム化・非対称 Actor-Critic・接触報酬（滞空時間・滑り・不要接触）・転倒ペナルティ・外乱カリキュラムへ拡張した。</li>
+  <li><b>外乱カリキュラム:</b> 最初から押すと歩容が出現する前に転倒ばかりになるため、iteration 50 から外乱を有効化した。終了条件の角度も緩め、立て直しの経験を積ませた。</li>
+  <li><b>接触タスクへの転用:</b> 学習時の「持続外力」は、物体を押すときの反力を想定して入れた。押し専用の再学習なしで箱押しに転用できた。</li>
+  <li><b>VLM グラウンディング:</b> 座標を人が与えず、画像の指し示しから地図を作った。認識誤差は表で定量化し、スキル実行器の停止距離に吸収させた。</li>
+  <li><b>安全な LLM 出力:</b> JSON スキーマ・物体名・数値範囲を検証し、違反時は理由を返して再生成させた。全応答をキャッシュしたので再現と監査ができる。</li>
+  <li><b>可視化:</b> 動画内に指示文・Gemini の推論・スキル列の進行・指令速度と実測速度・俯瞰カメラ映像を重ね、どの層が何をしているかを見えるようにした。</li>
+</ul>
+
+<h2>8. 考察と今後の課題</h2>
+{{DISCUSSION}}
+
+<h2>9. 再現方法</h2>
+<pre>pip install torch --index-url https://download.pytorch.org/whl/cu128 &amp;&amp; pip install -r requirements.txt
+python -m go2_lang.train    -e go2-omni -B 4096 --max-iterations {{ITERS}}
+python -m go2_lang.evaluate -e go2-omni --ckpt {{CKPT}}
+python -m go2_lang.demo     -e go2-omni --ckpt {{CKPT}}            # GEMINI_API_KEY が必要
+python -m go2_lang.demo     -e go2-omni --ckpt {{CKPT}} --offline  # 保存済みの Gemini 応答で再生</pre>
+
+<h2>参考</h2>
+<ul style="font-size:9pt">
+  <li>Genesis Authors, “Genesis: A Generative and Universal Physics Engine for Robotics and Beyond”, 2024–. examples/locomotion（ベースライン）</li>
+  <li>N. Rudin et al., “Learning to Walk in Minutes Using Massively Parallel Deep Reinforcement Learning”, CoRL 2021 / rsl_rl</li>
+  <li>Gemini Robotics Team, “Gemini Robotics: Bringing AI into the Physical World”, 2025（Gemini Robotics-ER）</li>
+  <li>講座サンプル: 「[Genesis] 1時間で4脚ロボットの強化学習の環境構築」「ChatGPT APIによる自然言語ロボット操作」「Gemini Robotics-ER 1.6を試す」</li>
+</ul>
+</body>
+</html>

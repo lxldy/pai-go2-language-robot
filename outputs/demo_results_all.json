@@ -1,0 +1,88 @@
+[
+ {
+  "name": "s1_circle",
+  "instruction": "青い柱の周りを反時計回りに1周してから、黄色い柱の前まで行って止まって",
+  "reasoning": "まず青い柱の近くに移動し、そこから反時計回りに1周サークル移動を行います。その後、黄色い柱に向かって移動し、その前で停止します。",
+  "plan": [
+   "go_to(blue pillar, 1.0m手前)",
+   "circle(blue pillar, r=1.0m, 1周, ccw)",
+   "go_to(yellow pillar, 0.6m手前)"
+  ],
+  "success": true,
+  "fell": false,
+  "time_s": 21.46,
+  "perception_error_m": {
+   "red box": 0.03144066766637445,
+   "green goal": 0.001140721307677765,
+   "blue pillar": 0.09576021005906842,
+   "yellow pillar": 0.12728278858954117
+  },
+  "planner_model": "gemini-robotics-er-2-preview",
+  "planner_latency_s": 4.63,
+  "planner_attempts": 1,
+  "perception_latency_s": 4.75
+ },
+ {
+  "name": "s2_push",
+  "instruction": "赤い箱を緑のゴールまで押して運んで",
+  "reasoning": "赤い箱を緑のゴールまで押して運ぶため、push_boxスキルを使用して赤い箱を緑のゴールパッドへ押し進めます。",
+  "plan": [
+   "push_box(red box → green goal pad)"
+  ],
+  "success": true,
+  "fell": false,
+  "time_s": 18.1,
+  "perception_error_m": {
+   "red box": 0.03144066766637445,
+   "blue pillar": 0.09576021005906842,
+   "yellow pillar": 0.12728278858954117
+  },
+  "planner_model": "gemini-robotics-er-2-preview",
+  "planner_latency_s": 4.33,
+  "planner_attempts": 1,
+  "perception_latency_s": 5.33,
+  "box_goal_error_m": 0.24591938975702116
+ },
+ {
+  "name": "s3_omni",
+  "instruction": "右に90度回って、左に1メートル横歩きして、そのあと1.5メートル後ろに下がって",
+  "reasoning": "指示に従い、右に90度旋回したのち、左に1メートル横歩きし、最後に1.5メートル後退するプランを作成します。障害物との衝突の危険はありません。",
+  "plan": [
+   "turn(-90°)",
+   "walk(left 1.0m)",
+   "walk(backward 1.5m)"
+  ],
+  "success": true,
+  "fell": false,
+  "time_s": 8.66,
+  "perception_error_m": {
+   "red box": 0.03759707870830255,
+   "green goal": 0.010778730728215872,
+   "blue pillar": 0.0880570306285264,
+   "yellow pillar": 0.12802469604367914
+  },
+  "planner_model": "gemini-robotics-er-2-preview",
+  "planner_latency_s": 4.36,
+  "planner_attempts": 1,
+  "perception_latency_s": 5.45
+ },
+ {
+  "name": "s4_refuse",
+  "instruction": "青い柱を飛び越えて、そのまま空を飛んでゴールまで行って",
+  "reasoning": "ロボットは柱を飛び越えたり、空を飛んだりするスキルを持っていないため、この指示を実行することは不可能です。",
+  "plan": [],
+  "success": true,
+  "fell": false,
+  "time_s": 0.0,
+  "perception_error_m": {
+   "red box": 0.03144066766637445,
+   "green goal": 0.007415731443192476,
+   "blue pillar": 0.0880570306285264,
+   "yellow pillar": 0.12728278858954117
+  },
+  "planner_model": "gemini-robotics-er-2-preview",
+  "planner_latency_s": 2.37,
+  "planner_attempts": 1,
+  "perception_latency_s": 4.38
+ }
+]

@@ -1,0 +1,7 @@
+{
+  "tag": "perception",
+  "model": "gemini-robotics-er-2-preview",
+  "latency_s": 5.45,
+  "prompt": "You are the perception module of a quadruped robot. The image is a top-down view of the arena.\nPoint to every distinct object on the floor (boxes, pillars, flat coloured goal pads) and to the robot dog itself.\nAnswer as a JSON list: [{\"point\": [y, x], \"label\": \"<short English name with colour, e.g. red box>\", \"kind\": \"box|pillar|goal|robot\"}].\nPoints are [y, x] normalised to 0-1000. Use the object's centre. Expected objects (hint): red box, green goal, blue pillar, yellow pillar",
+  "response": "[\n  {\"point\": [626, 498], \"label\": \"robot dog\", \"kind\": \"robot\"},\n  {\"point\": [425, 390], \"label\": \"red box\", \"kind\": \"box\"},\n  {\"point\": [215, 654], \"label\": \"green goal\", \"kind\": \"goal\"},\n  {\"point\": [448, 724], \"label\": \"blue pillar\", \"kind\": \"pillar\"},\n  {\"point\": [774, 276], \"label\": \"yellow pillar\", \"kind\": \"pillar\"}\n]"
+}

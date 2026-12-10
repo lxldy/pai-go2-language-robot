@@ -1,0 +1,9 @@
+# Python 3.12, NVIDIA GPU (tested: RTX 4070 Ti 12 GB, Windows 11)
+# pip install torch --index-url https://download.pytorch.org/whl/cu128
+torch>=2.6
+genesis-world==1.5.0
+rsl-rl-lib>=5.0.0
+tensorboard
+imageio[ffmpeg]
+pillow
+google-genai
