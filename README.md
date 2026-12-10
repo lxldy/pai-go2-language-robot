@@ -2,6 +2,9 @@
 
 Physical AI 応用編2 最終課題（omnicampus: Sabercon）
 
+- 動画（2 倍速）: https://youtu.be/dygiDu9ENYA
+- レポート: [docs/PAI応用2最終課題_Sabercon.pdf](docs/PAI応用2最終課題_Sabercon.pdf)
+
 日本語の自由文の指示（例：「赤い箱を緑のゴールまで押して運んで」）を、
 **俯瞰カメラ画像 → Gemini Robotics-ER による物体ポインティング → スキル列の計画 → 幾何学的なスキル実行器 → PPO で学習した全方向歩行ポリシー**
 の順に処理し、Genesis 上の Unitree Go2 に実行させるシステムです。
